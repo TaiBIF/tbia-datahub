@@ -137,7 +137,9 @@ EXPECTED_DIFF = {'typeStatus', 'verbatimLatitude', 'verbatimLongitude', 'dataGen
                  'scientificNameID', 'sourceDatabase', 'coordinatePrecision', 'coordinateUncertaintyInMeters',
                  # 2.3：v1 標了模糊化但座標沒動的紀錄，v2 清空 raw*（export.RAW_COLS）
                  'rawDecimalLatitude', 'rawDecimalLongitude', 'rawVerbatimLatitude', 'rawVerbatimLongitude',
-                 'rawCounty', 'rawMunicipality', 'raw_location_rpt'}
+                 'rawCounty', 'rawMunicipality', 'raw_location_rpt',
+                 # 11/30：多值統一以 | 分隔（v1 多為 ;）
+                 'associatedMedia', 'mediaLicense'}
 
 
 def _norm(v):

@@ -13,7 +13,8 @@
 階段：
   schemaless  8.0：對暫存 core（名稱須以 schemaless_test 開頭）驗證未定義欄位回 400、日期與數字仍可寫入
   pre         8.1 ① 前：core 狀態、v1 筆數、/bucket/v2/export、partner-info API、磁碟；寫出 / 比對兩站指紋
-  build       8.1 ① 後：tbia_records_build（v2）與 tbia_records（v1）筆數、各 group / 來源資料庫一致
+  build       8.1 ① 後：tbia_records_build（v2）與 tbia_records（v1）筆數、各 group / 來源資料庫一致；
+              eventTime 為 HHMM、多媒體多值以 | 分隔（B8，11/30）
   post        8.1 ⑥：切換後 tbia_records（v2）、tbia_records_v1、新 build core、tw_grid、datahub 設定
   rollback    回滾後：tbia_records 回到 v1
 """
@@ -362,8 +363,17 @@ def phase_build(a):
         missing = [i for i in ids if i not in found]
         report('8.1-B7', not missing, f'隨機抽 {len(ids)} 筆 id 在 {live} 都找得到（找不到 {missing[:5] or "無"}）')
 
+    def b8():
+        # 11/30：eventTime 為 HHMM（00～23 時、00～59 分）；associatedMedia / mediaLicense 多值以 | 分隔（不應再有 ;）
+        has_t = count(build, 'eventTime:*')
+        ok_t = count(build, 'eventTime:/([01][0-9]|2[0-3])[0-5][0-9]/')
+        semi = {f: count(build, f'{f}:*\\;*') for f in ('associatedMedia', 'mediaLicense')}
+        report('8.1-B8', has_t == ok_t and not any(semi.values()),
+               f'eventTime 有值 {has_t:,}、其中 HHMM 格式 {ok_t:,}（應相同）；含 ; 的 associatedMedia {semi["associatedMedia"]:,}、'
+               f'mediaLicense {semi["mediaLicense"]:,}（應為 0）')
+
     for no, fn in [('8.1-B1', b1), ('8.1-B2', b2), ('8.1-B3', b3), ('8.1-B4', b4), ('8.1-B5', b5),
-                   ('8.1-B6', b6), ('8.1-B7', b7)]:
+                   ('8.1-B6', b6), ('8.1-B7', b7), ('8.1-B8', b8)]:
         run(no, fn)
 
 
