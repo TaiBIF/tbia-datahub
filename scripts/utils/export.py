@@ -246,26 +246,38 @@ def load_derived_sources():
           f'dataset URL {len(dataset_url_map()):,} 筆、nameAccordingTo={name_according_to()}')
 
 
-# eventTime（D6）：原始 eventDate 有時間才填，照原樣（含 00:00:00）；區間取第一個時間（起始）
+# eventTime（D6，11/30 改）：原始 eventDate 有時間才填，輸出 HHMM（24 小時制 4 碼，秒數捨去、補零）。
+# 區間（兩個時間或兩個日期）與無法解析的時間留空；小時 00～23、分鐘 00～59（24:00 視為無法解析）。
+# 時區照原樣的時鐘時間，不換算（日期 standardDate 也沒有換算）。
 _TIME_RE = re.compile(r'(?:T|\s)(上午|下午|AM|PM)?\s*(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?\s*(AM|PM)?\s*(Z|[+-]\d{2}:?\d{2})?',
                       re.IGNORECASE)
+_ANY_TIME_RE = re.compile(r'(?<![\d:])\d{1,2}:\d{2}')
+_DATE_TOKEN_RE = re.compile(r'(?<!\d)\d{4}[-/.年]\d{1,2}|(?<!\d)\d{8}(?!\d)')
 
 
 def event_time(value):
     if value is None or (isinstance(value, float) and np.isnan(value)):
         return None
-    m = _TIME_RE.search(str(value))   # 不可用 / 切區間：2020/01/01 這類日期本身就有 /
+    s = str(value)
+    m = _TIME_RE.search(s)   # 不可用 / 切區間：2020/01/01 這類日期本身就有 /
     if not m:
         return None
+    tz = m.group(6) or ''
+    # 「08:00-10:00」會被當成時區 -10:00：只有 ISO 格式（有 T）才把 - 開頭的視為時區，其餘視為區間
+    if tz.startswith('-') and 'T' not in s.upper():
+        return None
+    # 區間：除了這個時間以外還有其他時間，或有兩個日期
+    if _ANY_TIME_RE.search(s[:m.start()] + ' ' + s[m.end():]) or len(_DATE_TOKEN_RE.findall(s)) > 1:
+        return None
     ampm = (m.group(1) or m.group(5) or '').upper()
-    h, mi, s, tz = int(m.group(2)), m.group(3), m.group(4), m.group(6) or ''
+    h, mi, sec = int(m.group(2)), int(m.group(3)), m.group(4)
     if ampm in ('下午', 'PM') and h < 12:
         h += 12
     elif ampm in ('上午', 'AM') and h == 12:
         h = 0
-    if h > 23 or int(mi) > 59 or (s and int(s) > 59):
+    if h > 23 or mi > 59 or (sec and int(sec) > 59):
         return None
-    return f'{h:02d}:{mi}' + (f':{s}' if s else '') + tz
+    return f'{h:02d}{mi:02d}'
 
 
 def add_derived(out):
@@ -308,6 +320,15 @@ def add_derived(out):
 # ---------------------------------------------------------------------------
 # 值的轉換
 # ---------------------------------------------------------------------------
+
+def normalize_media_list(value):
+    """11/30：associatedMedia / mediaLicense 多值統一以 | 分隔（來源與 update 腳本用 ; 或 |），去掉空段落、不去重（與 URL 位置對齊）"""
+    if value is None or (isinstance(value, float) and np.isnan(value)):
+        return None
+    parts = [p.strip() for p in re.split(r'[;|]', str(value))]
+    parts = [p for p in parts if p]
+    return '|'.join(parts) if parts else None
+
 
 def normalize_type_status(value):
     """D23：以 ; 或 | 切段，對得到的轉 v2 詞彙，對不到保留原段落；以 | 合併並去重。"""
@@ -426,6 +447,9 @@ def to_v2(df, taxon_df=None, derive=True):
         out['coordinatePrecision'] = out['coordinatePrecision'].replace({'NaN': None, 'nan': None, '': None})
     if 'typeStatus' in out.columns:
         out['typeStatus'] = out['typeStatus'].map(normalize_type_status)
+    for c in ('associatedMedia', 'mediaLicense'):
+        if c in out.columns:
+            out[c] = out[c].map(normalize_media_list)
     if 'dataGeneralizations' in out.columns:
         # 是否模糊化以實際狀態為準（有 TBIA 文字），不看原本的布林值：
         # v1 有標 True 但座標沒動的紀錄（例 ardswc 敏感層級「無」），視為未模糊化
