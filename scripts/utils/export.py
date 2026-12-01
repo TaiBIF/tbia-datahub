@@ -347,8 +347,9 @@ def normalize_type_status(value):
 
 
 # 2.3 暫行文字（D4；正式句型 P2-5）：只描述 TBIA 統一模糊化的紀錄，來源端自行模糊化的不填。
-# 11/15 改為明確寫「公開座標」：有權限者（限制型）下載 / API 的座標欄位是原始值，文字說明的是公開版本的處理方式
-DG_PREFIX = '公開座標由 TBIA 統一模糊化'
+# 11/15 改為明確寫「公開坐標」：有權限者（限制型）下載 / API 的坐標欄位是原始值，文字說明的是公開版本的處理方式
+# 12/1 用字統一為「坐標」（Kim）：12/1 前匯出的資料仍是「公開座標…」「…，不提供座標」，各單位下次更新重新匯出後才會換成新文字
+DG_PREFIX = '公開坐標由 TBIA 統一模糊化'
 RAW_COLS = ['rawDecimalLatitude', 'rawDecimalLongitude', 'rawVerbatimLatitude', 'rawVerbatimLongitude',
             'rawCounty', 'rawMunicipality', 'raw_location_rpt']
 
@@ -380,7 +381,7 @@ def data_generalizations_text(out):
     public = out['decimalLatitude'].notna() if 'decimalLatitude' in out.columns else pd.Series(False, index=out.index)
 
     text = pd.Series(None, index=out.index, dtype=object)
-    text[has_raw & ~public] = f'{DG_PREFIX}，不提供座標'
+    text[has_raw & ~public] = f'{DG_PREFIX}，不提供坐標'
     blurred = has_raw & public
     if blurred.any() and 'coordinatePrecision' in out.columns:
         degree = out.loc[blurred, 'coordinatePrecision'].map(_precision_text)
