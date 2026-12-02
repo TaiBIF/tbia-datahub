@@ -14,6 +14,7 @@ from numpy import nan
 from urllib.parse import urlparse
 from concurrent.futures import ThreadPoolExecutor
 from scripts.utils.progress import timed
+from scripts.utils.export import SENSITIVE_CATEGORY_ALIASES, normalize_sensitive_category
 
 
 to_none_dict = {nan: None, 
@@ -615,6 +616,10 @@ def filter_by_license_and_sensitivity(df):
     """
     if 'sensitiveCategory' in df.keys():
         df = df[~df['sensitiveCategory'].isin(['分類群不開放', '物種不開放'])]
+        # 「座標不開放」統一為「坐標不開放」（12/2），之後 geography、各 update 腳本只會看到標準寫法
+        df = df.copy()
+        old = df['sensitiveCategory'].isin(list(SENSITIVE_CATEGORY_ALIASES))
+        df.loc[old, 'sensitiveCategory'] = df.loc[old, 'sensitiveCategory'].map(normalize_sensitive_category)
  
     if 'license' in df.keys():
         df = df[

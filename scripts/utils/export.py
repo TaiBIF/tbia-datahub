@@ -350,6 +350,15 @@ def normalize_type_status(value):
 # 11/15 改為明確寫「公開坐標」：有權限者（限制型）下載 / API 的坐標欄位是原始值，文字說明的是公開版本的處理方式
 # 12/1 用字統一為「坐標」（Kim）：12/1 前匯出的資料仍是「公開座標…」「…，不提供座標」，各單位下次更新重新匯出後才會換成新文字
 DG_PREFIX = '公開坐標由 TBIA 統一模糊化'
+
+# 敏感層級（12/2 Kim）：標準寫法為「坐標不開放」；來源（TaiCOL、TBN、舊版 provider.html）的「座標不開放」視同，
+# 匯入（common.filter_by_license_and_sensitivity）與匯出（to_v2）都轉成標準寫法
+SENSITIVE_CATEGORY_ALIASES = {'座標不開放': '坐標不開放'}
+
+
+def normalize_sensitive_category(v):
+    """舊寫法轉標準寫法；非字串（None、NaN）原樣回傳"""
+    return SENSITIVE_CATEGORY_ALIASES.get(v, v) if isinstance(v, str) else v
 RAW_COLS = ['rawDecimalLatitude', 'rawDecimalLongitude', 'rawVerbatimLatitude', 'rawVerbatimLongitude',
             'rawCounty', 'rawMunicipality', 'raw_location_rpt']
 
@@ -448,6 +457,9 @@ def to_v2(df, taxon_df=None, derive=True):
         out['coordinatePrecision'] = out['coordinatePrecision'].replace({'NaN': None, 'nan': None, '': None})
     if 'typeStatus' in out.columns:
         out['typeStatus'] = out['typeStatus'].map(normalize_type_status)
+    for c in ('sensitiveCategory', 'suggestedSensitiveCategory'):
+        if c in out.columns:
+            out.loc[out[c].isin(list(SENSITIVE_CATEGORY_ALIASES)), c] = out[c].map(normalize_sensitive_category)
     for c in ('associatedMedia', 'mediaLicense'):
         if c in out.columns:
             out[c] = out[c].map(normalize_media_list)
