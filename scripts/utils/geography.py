@@ -242,7 +242,7 @@ def process_geo_batch(df, is_full_hidden=False, skip_blur=False, infer_generaliz
     is_full_hidden:
         False (預設) - 不強制隱藏
         True         - 強制所有 row 視為完全隱藏
-        'auto'       - 依 sensitiveCategory 欄位判斷（'縣市' / '座標不開放' 視為完全隱藏）
+        'auto'       - 依 sensitiveCategory 欄位判斷（'縣市' / '坐標不開放' 視為完全隱藏；舊寫法 '座標不開放' 也接受）
 
     skip_blur=True 時：來源資料的座標已預先模糊過，跳過 _blur_coordinate
         與第二次 (blurred) county lookup，但仍會做標準化、grid 計算、county lookup。
@@ -285,7 +285,7 @@ def process_geo_batch(df, is_full_hidden=False, skip_blur=False, infer_generaliz
 
     if is_full_hidden == 'auto':
         if 'sensitiveCategory' in df.columns:
-            df['_is_hidden'] = df['sensitiveCategory'].isin(['縣市', '座標不開放'])
+            df['_is_hidden'] = df['sensitiveCategory'].isin(['縣市', '坐標不開放', '座標不開放'])
         else:
             df['_is_hidden'] = False
     else:

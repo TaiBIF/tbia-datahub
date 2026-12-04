@@ -95,7 +95,7 @@ for url in url_list[url_index:]:
                     'datasetUUID': 'sourceDatasetID',
                     'kingdomScientificName': 'sourceKingdom'
                 })
-                df['locality'] = df.apply(lambda x: x.county + x.municipality if not x.sensitiveCategory == '座標不開放' else '', axis = 1) #
+                df['locality'] = df.apply(lambda x: x.county + x.municipality if x.sensitiveCategory not in ('坐標不開放', '座標不開放') else '', axis = 1) #
                 # 若沒有individualCount 則用organismQuantity 
                 df['organismQuantity'] = df.apply(lambda x: x.individualCount if x.individualCount else x.organismQuantity, axis = 1)
                 df = df.drop(columns=['externalID','minimumElevationInMeters','gridID','adminareaCode',
